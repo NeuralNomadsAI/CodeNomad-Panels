@@ -4,6 +4,12 @@ Official right-panel extensions for CodeNomad, written in PsychoScript (JavaScri
 
 The HTML extensions of CodeNomad 1 live in [CodeNomad-Extensions](https://github.com/NeuralNomadsAI/CodeNomad-Extensions).
 
+## Extensions
+
+| Folder | Extension |
+|---|---|
+| [design](design) | Light table for the images the Design agent creates in the Design conversation. |
+
 ## Writing one
 
 A folder holds `manifest.json`, one entry module (`init.js`, `init.ts`, `init.jsx` or `init.tsx`) and up to 15 more root `.js`/`.ts`/`.jsx`/`.tsx`/`.json` modules. The script reaches the application only through `require("@codenomad")`, which holds the methods of the manifest's permissions. The format, limits and permissions are in CodeNomad's [`dev-docs/PANEL_EXTENSIONS.md`](https://github.com/NeuralNomadsAI/CodeNomad/blob/dev/dev-docs/PANEL_EXTENSIONS.md#rune-panel-scripts).
