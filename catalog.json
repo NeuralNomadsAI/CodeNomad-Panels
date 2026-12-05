@@ -5,7 +5,7 @@
       "manifest": {
         "id": "neuralnomads.design",
         "name": "Design",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "apiVersion": 1,
         "author": "NeuralNomadsAI",
         "license": "MIT",
@@ -16,15 +16,15 @@
           "session.images.prompts",
           "composer.prefill",
           "images.conversation",
-          "opencode.designAgent",
+          "opencode.agents",
           "panel.preferences"
         ]
       },
-      "description": "Light table for the images the Design agent creates in the Design conversation: compare them and write requests into the message box, never sending anything.",
-      "digest": "52fdb2c300864cdf317cfa89b2a704e6c586c6a063bb153a988ad3683eeb9bd5",
+      "description": "Light table for the images the Design agent creates in the Design conversation: compare them and write requests into the message box, never sending anything. Brings the Design agent and its image skills.",
+      "digest": "9b0cc05bb137db1c92e7296b6a116f72ce1ffe03dd716fc8fe4522b464428ed9",
       "release": {
-        "tag": "design-v0.2.0",
-        "asset": "neuralnomads.design-0.2.0.zip"
+        "tag": "design-v0.3.0",
+        "asset": "neuralnomads.design-0.3.0.zip"
       }
     }
   ]
