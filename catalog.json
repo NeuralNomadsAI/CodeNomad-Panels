@@ -48,6 +48,29 @@
         "tag": "notes-v2.0.0",
         "asset": "neuralnomads.notes-2.0.0.zip"
       }
+    },
+    {
+      "manifest": {
+        "id": "neuralnomads.contribute",
+        "name": "Contribute",
+        "version": "2.0.0",
+        "apiVersion": 1,
+        "author": "NeuralNomadsAI",
+        "license": "MIT",
+        "repository": "https://github.com/NeuralNomadsAI/CodeNomad-Panels",
+        "permissions": [
+          "session.context",
+          "repository.workItems.read",
+          "repository.worktrees.read",
+          "repository.worktrees.write"
+        ]
+      },
+      "description": "Browse the project's issues and pull requests and open a linked worktree after confirmation.",
+      "digest": "421d104f34d0c61d4ff1b0f4be9ea8a5b289a73c867794406463612d2efd7a28",
+      "release": {
+        "tag": "contribute-v2.0.0",
+        "asset": "neuralnomads.contribute-2.0.0.zip"
+      }
     }
   ]
 }
