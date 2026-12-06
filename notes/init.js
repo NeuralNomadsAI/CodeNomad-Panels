@@ -79,13 +79,21 @@ async function read() {
   if (!session()) return;
   const started = epoch;
   const ticket = ++reads;
-  const note = await codenomad.notes.get();
+  const answer = await codenomad.notes.get();
   if (ticket !== reads) return;
+  // No answer is a failure, not an empty note: the field stays locked rather than let a draft
+  // overwrite a note it never read.
+  if (!answer) {
+    status = "unavailable";
+    return;
+  }
   if (dirty || epoch !== started) {
     behind = true;
     return;
   }
   behind = false;
+  if (status === "unavailable") status = "";
+  const note = answer.note;
   revision = note ? note.revision : 0;
   saved = note ? note.text : "";
   text = saved;
