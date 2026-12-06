@@ -13,7 +13,7 @@ The HTML extensions of CodeNomad 1 live in [CodeNomad-Extensions](https://github
 
 ## Writing one
 
-A folder holds `manifest.json`, one entry module (`init.js`, `init.ts`, `init.jsx` or `init.tsx`) and up to 15 more root `.js`/`.ts`/`.jsx`/`.tsx`/`.json` modules. The script reaches the application only through `require("@codenomad")`, which holds the methods of the manifest's permissions. The format, limits and permissions are in CodeNomad's [`dev-docs/PANEL_EXTENSIONS.md`](https://github.com/NeuralNomadsAI/CodeNomad/blob/dev/dev-docs/PANEL_EXTENSIONS.md#rune-panel-scripts).
+A folder holds `manifest.json`, one entry module (`init.js`, `init.ts`, `init.jsx` or `init.tsx`) and up to 15 more root `.js`/`.ts`/`.jsx`/`.tsx`/`.json` modules. The script reaches the application only through `require("@codenomad")`, which holds the methods of the manifest's permissions. With `opencode.agents`, the folder also carries OpenCode agents and skills under `opencode/` (`agents/<id>.md`, `skills/<id>/SKILL.md` and their notices, 16 files in all besides the manifest); CodeNomad adds them to OpenCode while the panel is enabled. They are ordinary OpenCode files: [`design/opencode`](design/opencode) also works copied into a project's `.opencode/` folder. The format, limits and permissions are in CodeNomad's [`dev-docs/PANEL_EXTENSIONS.md`](https://github.com/NeuralNomadsAI/CodeNomad/blob/dev/dev-docs/PANEL_EXTENSIONS.md#rune-panel-scripts).
 
 Preview a folder from a CodeNomad checkout; saving a file reloads the panel, and an optional `preview.json` beside it answers the application's calls:
 
