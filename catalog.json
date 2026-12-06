@@ -26,6 +26,28 @@
         "tag": "design-v0.3.0",
         "asset": "neuralnomads.design-0.3.0.zip"
       }
+    },
+    {
+      "manifest": {
+        "id": "neuralnomads.notes",
+        "name": "Notes",
+        "version": "2.0.0",
+        "apiVersion": 1,
+        "author": "NeuralNomadsAI",
+        "license": "MIT",
+        "repository": "https://github.com/NeuralNomadsAI/CodeNomad-Panels",
+        "permissions": [
+          "session.context",
+          "panel.notes",
+          "composer.prefill"
+        ]
+      },
+      "description": "One note per conversation, kept by project: write it beside the conversation, find every note of the project, and insert one into the message box.",
+      "digest": "5ac39abc6434738123c195d599b17efcf3e81ecb6df319447ba8fdb159bfc218",
+      "release": {
+        "tag": "notes-v2.0.0",
+        "asset": "neuralnomads.notes-2.0.0.zip"
+      }
     }
   ]
 }
