@@ -148,7 +148,9 @@ function render() {
   const tab = (kind) => say(kind) + (totals[kind] == null ? "" : " (" + totals[kind] + ")");
   return ui.col({ key: "contribute", w: "full", h: "full", fill: "background", scrollY: true, pad: 12, gap: 8 }, [
     ui.row({ key: "heading", w: "full", align: "center", gap: 8 }, [
-      ui.text(repository ? repository.host + "/" + repository.path : "Contribute", { grow: 1, weight: "semibold" }),
+      ui.text(repository ? repository.host + "/" + repository.path : "Contribute", {
+        grow: 1, minW: 0, maxLines: 2, weight: "semibold",
+      }),
       ui.button(say("refresh"), { onPress() { totals = {}; invalidateLinks(); refresh(false); } }),
     ]),
     ...(repository && repository.access === "anonymous" ? [ui.text(say("anonymous"), { key: "access", color: "muted", size: 12 })] : []),
