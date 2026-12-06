@@ -20,6 +20,7 @@ const ui = Object.assign(Object.create(rune), {
 });
 
 const PREFILL_BYTES = 2048;
+const NOTE_BYTES = 32 * 1024;
 const SAVE_AFTER = 300;
 
 let context = codenomad.context();
@@ -27,23 +28,9 @@ let words = locales.en;
 // 0 Session, 1 Project, 2 Orphans.
 let view = 0;
 
-// The displayed conversation's note: `saved` is what the host holds at `revision`, `text` what the
-// field shows. `epoch` counts edits and saves: a read started before either never replaces the
-// field. `behind`: a read was skipped while typing; it runs once the field is clean again.
-let loaded = false;
-let revision = 0;
-let saved = "";
-let text = "";
-let dirty = false;
-let epoch = 0;
-let behind = false;
-let reads = 0;
-let status = "";
-let timer = null;
-let saving = false;
-let again = false;
-// The conversation the draft was typed in: a save never lands in another one.
-let draftSession = null;
+// Keep unsaved drafts by conversation until the server acknowledges them.
+const drafts = new Map();
+let active = noteFor(session());
 
 // Project and Orphans: every note of the project, newest first; `null` until read.
 let notes = null;
@@ -66,6 +53,10 @@ function session() {
   return id && id !== "info" ? id : null;
 }
 
+function noteFor(id) {
+  return drafts.get(id) || { id, loaded: false, text: "", saved: "", revision: 0, version: 0, status: "" };
+}
+
 function utf8(value) {
   let count = 0;
   for (const ch of value) {
@@ -76,119 +67,87 @@ function utf8(value) {
 }
 
 async function read() {
-  if (!session()) return;
-  const started = epoch;
-  const ticket = ++reads;
+  const note = active;
+  if (!note.id || drafts.has(note.id)) return;
+  const version = ++note.version;
   const answer = await codenomad.notes.get();
-  if (ticket !== reads) return;
-  // No answer is a failure, not an empty note: the field stays locked rather than let a draft
-  // overwrite a note it never read.
+  if (note !== active || version !== note.version || drafts.has(note.id)) return;
   if (!answer) {
-    status = "unavailable";
+    note.status = "unavailable";
     return;
   }
-  if (dirty || epoch !== started) {
-    behind = true;
-    return;
-  }
-  behind = false;
-  if (status === "unavailable") status = "";
-  const note = answer.note;
-  revision = note ? note.revision : 0;
-  saved = note ? note.text : "";
-  text = saved;
-  loaded = true;
+  note.saved = note.text = answer.note ? answer.note.text : "";
+  note.revision = answer.note ? answer.note.revision : 0;
+  if (note.status === "unavailable") note.status = "";
+  note.loaded = true;
 }
 
-function schedule() {
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    timer = null;
-    task.spawn(save);
-  }, SAVE_AFTER);
+function edit(note, text) {
+  note.text = text;
+  note.version++;
+  note.status = "saving";
+  drafts.set(note.id, note);
+  clearTimeout(note.timer);
+  note.timer = setTimeout(() => task.spawn(save, note), SAVE_AFTER);
 }
 
-async function save() {
-  if (saving) {
-    again = true;
-    return;
-  }
-  saving = true;
+async function save(note) {
+  clearTimeout(note.timer);
+  if (note.saving) return note.saving;
+  note.saving = write(note);
   try {
-    do {
-      again = false;
-      await write();
-    } while (again);
+    await note.saving;
   } finally {
-    saving = false;
+    note.saving = null;
   }
 }
 
-async function write() {
-  const draft = text;
-  if (draft === saved) {
-    dirty = false;
-    status = saved ? "saved" : "";
-    if (behind) await read();
-    return;
-  }
-  if (draftSession !== session()) return;
-  let result = await codenomad.notes.set({ text: draft, revision });
-  if (result && result.status === "conflict") {
-    if (!draft) {
-      // A deletion never overrides a change it did not see: the newer note shows instead.
-      revision = result.note ? result.note.revision : 0;
-      saved = result.note ? result.note.text : "";
-      epoch++;
-      if (text === draft) {
-        text = saved;
-        dirty = false;
-      }
-      status = result.note ? "changedElsewhere" : "";
+async function write(note) {
+  while (note.text !== note.saved) {
+    const text = note.text;
+    if (utf8(text) > NOTE_BYTES) {
+      note.status = "tooLong";
       return;
     }
-    // Another window wrote meanwhile: the window being typed in wins, at the revision just read.
-    for (let tries = 0; result && result.status === "conflict" && tries < 3; tries++) {
-      result = await codenomad.notes.set({ text: draft, revision: result.note ? result.note.revision : 0 });
+    let result;
+    for (let tries = 0; tries < 4; tries++) {
+      result = await codenomad.notes.set({ sessionID: note.id, text, revision: note.revision });
+      if (!result || result.status !== "conflict") break;
+      note.revision = result.note ? result.note.revision : 0;
+      note.saved = result.note ? result.note.text : "";
+      if (note.text !== text) break;
+      if (!text) {
+        // Deleting never overrides a change it didn't see.
+        note.text = note.saved;
+        note.status = note.saved ? "changedElsewhere" : "";
+        drafts.delete(note.id);
+        return;
+      }
+    }
+    if (result && result.status === "saved") {
+      note.revision = result.revision;
+      note.saved = text;
+    } else if (note.text === text && note.text !== note.saved) {
+      const code = result && result.status;
+      note.status = code === "too-large" ? "tooLong" : code === "full" ? "full" : "notSaved";
+      return;
     }
   }
-  if (!result) {
-    status = "notSaved";
-  } else if (result.status === "saved") {
-    revision = result.revision;
-    saved = draft;
-    epoch++;
-    if (notes) {
-      const listed = notes.find((note) => note.sessionID === draftSession);
-      if (listed && draft) Object.assign(listed, { text: draft, revision, updated: Date.now() });
-      else if (listed) notes = notes.filter((note) => note !== listed);
-    }
-    if (text === draft) {
-      dirty = false;
-      status = draft ? "saved" : "";
-      if (behind) await read();
-    }
-  } else if (result.status === "conflict") {
-    revision = result.note ? result.note.revision : 0;
-    epoch++;
-    status = "notSaved";
-  } else {
-    status = result.status === "too-large" ? "tooLong" : result.status === "full" ? "full" : "notSaved";
-  }
+  note.status = note.saved ? "saved" : "";
+  drafts.delete(note.id);
 }
 
 async function insert() {
-  if (utf8(text) > PREFILL_BYTES) {
-    status = "tooLongInsert";
+  const note = active;
+  if (utf8(note.text) > PREFILL_BYTES) {
+    note.status = "tooLongInsert";
     return;
   }
   // On a phone the host closes the panel after inserting: the note is saved first.
-  if (dirty) {
-    await save();
-    if (dirty) return;
-  }
-  const result = await codenomad.composer.prefill({ text });
-  status = result === "added" ? "added" : result === "too-long" ? "tooLongInsert" : "cannotInsert";
+  if (drafts.has(note.id)) await save(note);
+  if (active !== note || drafts.has(note.id)) return;
+  const result = await codenomad.composer.prefill({ text: note.text });
+  note.status = result === "added" ? "added" : result === "too-long" ? "tooLongInsert" : "cannotInsert";
 }
 
 // Every note of the project. A note that moves between pages (another window saved it) restarts the
@@ -225,9 +184,11 @@ async function list() {
 
 async function openNote(note) {
   // Opening a conversation can close this panel (always on a phone): a draft is saved first.
-  if (dirty) {
-    await save();
-    if (dirty) {
+  const previous = active;
+  if (drafts.has(previous.id)) {
+    await save(previous);
+    if (active !== previous) return;
+    if (drafts.has(previous.id)) {
       view = 0;
       return;
     }
@@ -279,30 +240,26 @@ function muted(value) {
 }
 
 function sessionView() {
-  if (!session()) return [muted(say("noSession"))];
+  const note = active;
+  if (!note.id) return [muted(say("noSession"))];
   return [
     ui.field({
-      key: "note",
-      value: text,
+      key: "note:" + note.id,
+      value: note.text,
       label: say("notes"),
       placeholder: say("placeholder"),
       rows: 8,
-      disabled: !loaded,
+      disabled: !note.loaded,
       onChange(event) {
-        text = event.text;
-        dirty = true;
-        epoch++;
-        draftSession = session();
-        status = "saving";
-        schedule();
+        edit(note, event.text);
       },
     }),
     ui.row({ key: "bar", w: "full", gap: 8, align: "center", wrap: true }, [
-      status ? ui.text(say(status), { size: 12, color: "muted", role: "status" }) : null,
+      note.status ? ui.text(say(note.status), { key: "status", size: 12, color: "muted", role: "status" }) : null,
       ui.spacer(),
       codenomad.composer
         ? ui.button(say("insert"), {
-            disabled: !text.trim(),
+            disabled: !note.text.trim(),
             onPress() {
               task.spawn(insert);
             },
@@ -310,18 +267,15 @@ function sessionView() {
         : null,
       trash(
         "session",
-        revision,
+        note.revision,
         "",
-        !text && !revision,
+        !note.loaded || (!note.text && !note.revision),
         () => {
-          text = "";
-          dirty = true;
-          epoch++;
-          draftSession = session();
-          task.spawn(save);
+          edit(note, "");
+          task.spawn(save, note);
         },
         () => {
-          status = "changedElsewhere";
+          note.status = "changedElsewhere";
         },
       ),
     ]),
@@ -391,7 +345,7 @@ function select(index) {
   disarm();
   // A clean field reads again (another backend may have written); a draft keeps its text.
   if (view === 0) {
-    if (!dirty) task.spawn(read);
+    task.spawn(read);
   } else {
     task.spawn(list);
   }
@@ -427,20 +381,12 @@ function language(value) {
 
 function follow(value) {
   const changed = context.sessionId !== value.sessionId;
+  const previous = active;
   context = value;
   words = language(value);
   if (changed) {
-    // A draft typed within the last moment of the previous conversation stays unsaved: it never
-    // lands in the newly displayed one.
-    if (timer) clearTimeout(timer);
-    timer = null;
-    dirty = false;
-    loaded = false;
-    text = "";
-    saved = "";
-    revision = 0;
-    status = "";
-    epoch++;
+    active = noteFor(session());
+    if (drafts.has(previous.id)) task.spawn(save, previous);
     disarm();
     task.spawn(read);
     task.spawn(list);
@@ -455,12 +401,10 @@ codenomad.notes.changed.Connect(() => {
   if (changedTimer) clearTimeout(changedTimer);
   changedTimer = setTimeout(() => {
     changedTimer = null;
-    if (dirty) {
-      behind = true;
-      task.spawn(save);
-    } else {
-      task.spawn(read);
+    for (const note of drafts.values()) {
+      if (note.status === "notSaved") task.spawn(save, note);
     }
+    task.spawn(read);
     task.spawn(list);
   }, 150);
 });

@@ -43,7 +43,7 @@
         ]
       },
       "description": "One note per conversation, kept by project: write it beside the conversation, find every note of the project, and insert one into the message box.",
-      "digest": "0ed30cf75bd7b8c0d7b426e626d1667935641b18c170ae58cf07c4032b82cb5b",
+      "digest": "5ac39abc6434738123c195d599b17efcf3e81ecb6df319447ba8fdb159bfc218",
       "release": {
         "tag": "notes-v2.0.0",
         "asset": "neuralnomads.notes-2.0.0.zip"
