@@ -9,6 +9,7 @@ The HTML extensions of CodeNomad 1 live in [CodeNomad-Extensions](https://github
 | Folder | Extension |
 |---|---|
 | [design](design) | Light table for the images the Design agent creates in the Design conversation. |
+| [otes](notes) | One note per conversation, kept by project. |
 
 ## Writing one
 
