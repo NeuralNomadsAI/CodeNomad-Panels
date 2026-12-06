@@ -6,5 +6,10 @@
   "author": "NeuralNomadsAI",
   "license": "MIT",
   "repository": "https://github.com/NeuralNomadsAI/CodeNomad-Panels",
-  "permissions": ["session.context", "repository.workItems.read"]
+  "permissions": [
+    "session.context",
+    "repository.workItems.read",
+    "repository.worktrees.read",
+    "repository.worktrees.write"
+  ]
 }
